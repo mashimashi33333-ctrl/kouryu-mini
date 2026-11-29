@@ -13,3 +13,27 @@ export function reconcile(s){let pages=Object.keys(s.followPages).map(Number).so
 export function articles(s){return Object.values(s.articles).sort((a,b)=>(Date.parse(b.published)||0)-(Date.parse(a.published)||0)||a.id.localeCompare(b.id));}
 export function classify(s,p,now=Date.now()){let a=articles(s),r=a.slice(0,10),h=r.map(x=>x.ids.includes(p.id)?true:x.complete?false:null),five=h.slice(0,5).filter(Boolean).length,ten=h.filter(Boolean).length,total=a.filter(x=>x.history.includes(p.id)).length;let valid=s.followComplete&&s.followDay===keyDay(new Date(now).toISOString())&&a.length===s.expected&&a.every(x=>dateOK(x.published))&&r.length===10&&r.every(x=>x.complete)&&!r.some(x=>now-Date.parse(x.published)<86400000)&&!p.priority;let status=five?'交流あり':!valid?'判定保留':ten?'様子見':total===0&&a.every(x=>x.complete)?'全記事で反応なし':'除外候補';return {p,h,five,ten,total,status};}
 export function parse(text){let t=text.trim();if(!t)throw Error('データがありません');try{let v=JSON.parse(t);return Array.isArray(v)?v:[v]}catch{return t.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x))}}
+
+function verifiedFollowers(s){return s.followComplete?Object.values(s.followPages).flatMap(p=>p.ids):null}
+export function collectChanges(before,after){
+ const baseline=Array.isArray(before.followBaseline)?before.followBaseline:verifiedFollowers(before),current=verifiedFollowers(after);
+ if(baseline)after.followBaseline=baseline.slice();
+ const events=Array.isArray(after.changes)?after.changes:[],stamp=new Date().toISOString(),known=Object.values(before.articles).some(a=>a.complete);
+ const oldTotals=new Map(),newTotals=new Map(),added=new Map();
+ for(const a of Object.values(before.articles))for(const id of a.history||[])oldTotals.set(id,(oldTotals.get(id)||0)+1);
+ for(const a of Object.values(after.articles)){
+   const old=before.articles[a.id],oldHistory=new Set(old?.history||[]),oldIds=new Set(old?.ids||[]);
+   for(const id of a.history||[])newTotals.set(id,(newTotals.get(id)||0)+1);
+   for(const id of new Set([...(a.history||[]),...(a.ids||[])])){
+     const isNew=!oldHistory.has(id),reappeared=old?.complete&&Date.parse(a.checked)>Date.parse(old.checked)&&!oldIds.has(id)&&(a.ids||[]).includes(id);
+     if(!isNew&&!reappeared)continue;
+     const p=before.people[id],next=after.people[id];if(!p||p.following===false||!next||next.following===false)continue;
+     const first=known&&(oldTotals.get(id)||0)===0,excluded=!!p.excluded&&(!p.excludedAt||Date.parse(a.checked)>Date.parse(p.excludedAt));
+     if(!first&&!excluded)continue;
+     const v=added.get(id)||{first:false,excluded:false,articleIds:[]};v.first||=first;v.excluded||=excluded;v.articleIds.push(a.id);added.set(id,v);
+   }
+ }
+ for(const [personId,v] of added)events.unshift({id:stamp+'-like-'+personId,personId,type:v.excluded?'return':'first',first:v.first,articleIds:[...new Set(v.articleIds)],before:oldTotals.get(personId)||0,after:newTotals.get(personId)||0,at:stamp,read:false});
+ if(current){if(baseline){const old=new Set(baseline);for(const personId of current)if(!old.has(personId))events.unshift({id:stamp+'-follow-'+personId,personId,type:'follow',at:stamp,read:false});}after.followBaseline=current.slice();}
+ after.changes=events;
+}
