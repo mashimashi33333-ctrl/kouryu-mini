@@ -8,3 +8,7 @@ window.addEventListener('hashchange',receiveShortcut);
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{let v=JSON.parse(e.newValue);if(v.v===1){state=v;render()}}catch{}}});
 receiveShortcut();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+const themeMedia=matchMedia('(prefers-color-scheme: dark)');let themeMode='auto';try{themeMode=localStorage.getItem('kouryu-theme')||'auto'}catch{}if(!['auto','light','dark'].includes(themeMode))themeMode='auto';
+function applyTheme(){let dark=themeMode==='dark'||(themeMode==='auto'&&themeMedia.matches);document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#17151b':'#f7f4ef';$('themeMode').value=themeMode;}
+$('themeMode').onchange=()=>{themeMode=$('themeMode').value;try{localStorage.setItem('kouryu-theme',themeMode)}catch{}applyTheme()};if(themeMedia.addEventListener)themeMedia.addEventListener('change',applyTheme);else themeMedia.addListener(applyTheme);applyTheme();
