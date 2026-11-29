@@ -37,3 +37,22 @@ export function collectChanges(before,after){
  if(current){if(baseline){const old=new Set(baseline);for(const personId of current)if(!old.has(personId))events.unshift({id:stamp+'-follow-'+personId,personId,type:'follow',at:stamp,read:false});}after.followBaseline=current.slice();}
  after.changes=events;
 }
+
+export function verifyBulkCounts(s,rows,n,p){
+ if(!Number.isInteger(n)||n<1||n>2000||!Number.isInteger(p)||p<1||p>1000)return {ok:false,message:'記事総数とフォロー総数を入力してください。'};
+ const follow=rows.filter(r=>r.kind==='follow');
+ const found=Object.keys(s.articles).length;
+ const pages=Object.keys(s.followPages).map(Number).sort((a,b)=>a-b);
+ const ids=pages.flatMap(k=>s.followPages[k].ids);
+ const unique=new Set(ids).size;
+ const pageOK=pages.length>0&&pages.every((k,i)=>k===i+1)&&pages.every((k,i)=>s.followPages[k].last===(i===pages.length-1))&&pages.every((k,i)=>i===pages.length-1||s.followPages[k].ids.length===20)&&unique===ids.length;
+ const problems=[];
+ if(found!==n)problems.push('記事：確認した '+n+' 本に対し、取得・保存済み '+found+' 本');
+ if(!follow.length)problems.push('今回のJSONにフォロー一覧がありません。全ページを含めてください。');
+ if(unique!==p)problems.push('フォロー：確認した '+p+' 人に対し、今回取得 '+unique+' 人');
+ if(!pageOK)problems.push('フォロー一覧のページが不足・重複しているか、末尾が確認できません。');
+ const dates=new Set(follow.map(x=>new Date(Date.parse(x.checked)+9*3600000).toISOString().slice(0,10)));
+ if(dates.size!==1)problems.push('フォロー一覧の取得日が統一されていません。');
+ if(follow.length&&new Set(follow.map(x=>x.page)).size!==follow.length)problems.push('フォローページの重複があります。');
+ return {ok:!problems.length,message:problems.join(' ／ '),found,unique};
+}
