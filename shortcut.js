@@ -1,5 +1,5 @@
 // iOS Shortcuts: Run JavaScript on Web Page. Reads only the currently visible DOM.
-(function(){try{
+(function(){const send=value=>completion('https://mashimashi33333-ctrl.github.io/kouryu-mini/#import='+encodeURIComponent(JSON.stringify(value)));try{
  const owner='potemaru_appli',url=new URL(location.href),path=url.pathname.replace(/\/$/,''),checked=new Date().toISOString();
  if(url.hostname!=='note.com'||!path.startsWith('/'+owner))throw Error('自分のnoteのページをSafariで開いてください');
  const visible=e=>e&&e.getClientRects().length>0;
@@ -21,5 +21,5 @@
  }else if(path==='/'+owner+'/followings'){
   let main=document.querySelector('main');if(!main)throw Error('フォロー一覧が見つかりません');let people=new Map();for(let li of main.querySelectorAll('li')){if(!visible(li))continue;let a=links(li).find(x=>profile(x));if(!a)continue;let id=profile(a);if(id===owner)continue;let txt=li.innerText.split('\n').map(s=>s.trim()).filter(Boolean);if(!txt.includes(id)&&!txt.includes('@'+id))continue;let name=txt.find(t=>t!==id&&t!=='@'+id)||id;people.set(id,{id,name})}if(!people.size||people.size>20)throw Error('フォロー一覧を確認できません');let page=Number(url.searchParams.get('page')||1);let pageLinks=links(document).map(a=>{try{let u=new URL(a.href);return u.pathname===path?Number(u.searchParams.get('page')||1):0}catch{return 0}});let last=!pageLinks.some(n=>n>page);Object.assign(result,{kind:'follow',page,last,people:[...people.values()]});
  }else if(path==='/'+owner){let main=document.querySelector('main');if(!main)throw Error('記事一覧が見つかりません');let articles=new Map();for(let a of links(main)){let u=new URL(a.href),m=u.pathname.match(new RegExp('^/'+owner+'/n/(n[0-9a-f]+)$'));if(!m)continue;let title=(a.querySelector('h2,h3')?.innerText||a.innerText||'').trim();let t=a.closest('article')?.querySelector('time[datetime]')||a.querySelector('time[datetime]');let old=articles.get(m[1]);articles.set(m[1],{id:m[1],title:title||old?.title||m[1],published:t?.dateTime||old?.published||null})}if(!articles.size)throw Error('記事リンクが見つかりません');Object.assign(result,{kind:'catalog',articles:[...articles.values()]});
- }else throw Error('自分の記事・記事一覧・フォロー一覧で実行してください');completion(JSON.stringify(result));
-}catch(e){completion(JSON.stringify({error:e.message}))}})();
+ }else throw Error('自分の記事・記事一覧・フォロー一覧で実行してください');send(result);
+}catch(e){send({error:e.message})}})();
