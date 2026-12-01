@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {fresh,merge,articles,classify,parse,reconcile,OWNER,collectChanges,followObservation,zeroCandidates} from './model.js';
+import assert from 'node:assert/strict';import {fresh,merge,articles,classify,parse,reconcile,OWNER,collectChanges,followObservation,zeroCandidates,isCandidate,setNotWriting} from './model.js';
 const today=new Date().toISOString(),base={owner:OWNER,checked:today};const s=fresh();s.expected=10;s.expectedPeople=2;merge(s,{...base,kind:'follow',page:1,last:true,people:[{id:'a',name:'A'},{id:'b',name:'B'}]});assert.equal(s.followComplete,true);const now=Date.now();for(let i=0;i<10;i++)merge(s,{...base,kind:'likes',id:'n'+i,title:'test',published:new Date(now-(i+2)*86400000).toISOString(),ids:i===4?['a']:[],total:i===4?1:0,guest:0,complete:true});assert.equal(classify(s,s.people.a).status,'交流あり');assert.equal(classify(s,s.people.b).status,'全記事で反応なし');s.expected=11;merge(s,{...base,kind:'likes',id:'na',title:'new',published:new Date(now-25*3600000).toISOString(),ids:[],total:0,guest:0,complete:true});assert.equal(classify(s,s.people.a).status,'様子見');merge(s,{...base,kind:'likes',id:'n4',ids:[],total:2,guest:0,complete:true});assert.equal(classify(s,s.people.a).status,'判定保留');assert.equal(classify(s,s.people.a).total,1);assert.equal(parse('{"a":1}\n{"b":2}').length,2);s.expectedPeople=3;reconcile(s);assert.equal(s.followComplete,false);console.log('PASS: follow completeness, sliding hearts, zero classification, partial safety, historical count, batch parse');
 const ns=fresh();ns.expected=10;ns.expectedPeople=2;const clock=Date.now(),iso=(ms)=>new Date(ms).toISOString();
 merge(ns,{owner:OWNER,checked:iso(clock),kind:'follow',page:1,last:true,people:[{id:'old'},{id:'new'}]});
@@ -16,3 +16,25 @@ assert.equal(followObservation(ns,ns.people.new,clock).count,10);assert.equal(fo
 assert.equal(followObservation(ns,ns.people.new,clock+86400000).protected,false);
 assert.equal(followObservation(ns,ns.people.old,clock).at,null);
 console.log('PASS: historical new-follow protection, bulk guard, exclusion preservation, repair import, new detection and 10 mature posts');
+
+const hold=fresh();hold.expected=10;hold.expectedPeople=2;
+merge(hold,{...base,kind:'follow',page:1,last:true,people:[{id:'inactive'},{id:'other'}]});
+for(let i=0;i<10;i++)merge(hold,{...base,kind:'likes',id:'n'+i,published:new Date(now-(i+2)*86400000).toISOString(),ids:[],total:0,guest:0,complete:true});
+const inactive=hold.people.inactive;
+assert.equal(isCandidate(classify(hold,inactive,now)),true);
+inactive.manualExclude=true;setNotWriting(inactive,true);
+assert.equal(inactive.manualExclude,false);
+assert.equal(classify(hold,inactive,now).status,'書いてない人');
+assert.equal(isCandidate(classify(hold,inactive,now)),false);
+assert.equal(zeroCandidates(hold,now).map(p=>p.id).join(','),'other');
+merge(hold,{...base,kind:'follow',page:1,last:true,people:[{id:'inactive',name:'Updated'},{id:'other'}]});
+assert.equal(hold.people.inactive.notWriting,true);
+merge(hold,{...base,kind:'likes',id:'n0',ids:['inactive'],total:1,guest:0,complete:true});
+assert.equal(classify(hold,hold.people.inactive,now).status,'交流あり');
+assert.equal(hold.people.inactive.notWriting,true);
+const restored=JSON.parse(JSON.stringify(hold));assert.equal(restored.people.inactive.notWriting,true);
+setNotWriting(restored.people.inactive,false);
+assert.equal(restored.people.inactive.notWriting,undefined);
+setNotWriting(hold.people.other,true);assert.equal(zeroCandidates(hold,now).length,0);
+setNotWriting(hold.people.other,false);assert.equal(isCandidate(classify(hold,hold.people.other,now)),true);assert.equal(zeroCandidates(hold,now).map(p=>p.id).join(','),'other');
+console.log('PASS: writing hold, bulk protection, import persistence, exchange status, reversible mark');

@@ -28,9 +28,15 @@ export function followObservation(s,p,now=Date.now()){
 export function zeroCandidates(s,now=Date.now()){
  const a=articles(s);
  if(!s.followComplete||s.followDay!==keyDay(new Date(now).toISOString())||a.length!==s.expected||!a.every(x=>x.complete&&x.checked&&dateOK(x.published)))return [];
- return Object.values(s.people).filter(p=>p.following!==false&&!p.priority&&!p.excluded&&!followObservation(s,p,now).protected&&a.every(x=>!(x.history||[]).includes(p.id)));
+ return Object.values(s.people).filter(p=>p.following!==false&&!p.priority&&!p.excluded&&!p.notWriting&&!followObservation(s,p,now).protected&&a.every(x=>!(x.history||[]).includes(p.id)));
 }
-export function classify(s,p,now=Date.now()){let a=articles(s),r=a.slice(0,10),h=r.map(x=>x.ids.includes(p.id)?true:x.complete?false:null),five=h.slice(0,5).filter(Boolean).length,ten=h.filter(Boolean).length,total=a.filter(x=>x.history.includes(p.id)).length;let valid=s.followComplete&&s.followDay===keyDay(new Date(now).toISOString())&&a.length===s.expected&&a.every(x=>dateOK(x.published))&&r.length===10&&r.every(x=>x.complete)&&!r.some(x=>now-Date.parse(x.published)<86400000)&&!p.priority;let observation=followObservation(s,p,now);let status=five?'交流あり':observation.protected?'新規・観察中':!valid?'判定保留':ten?'様子見':total===0&&a.every(x=>x.complete)?'全記事で反応なし':'除外候補';return {p,h,five,ten,total,status,observation};}
+export function classify(s,p,now=Date.now()){let a=articles(s),r=a.slice(0,10),h=r.map(x=>x.ids.includes(p.id)?true:x.complete?false:null),five=h.slice(0,5).filter(Boolean).length,ten=h.filter(Boolean).length,total=a.filter(x=>x.history.includes(p.id)).length;let valid=s.followComplete&&s.followDay===keyDay(new Date(now).toISOString())&&a.length===s.expected&&a.every(x=>dateOK(x.published))&&r.length===10&&r.every(x=>x.complete)&&!r.some(x=>now-Date.parse(x.published)<86400000)&&!p.priority;let observation=followObservation(s,p,now);let status=five?'交流あり':p.notWriting?'書いてない人':observation.protected?'新規・観察中':!valid?'判定保留':ten?'様子見':total===0&&a.every(x=>x.complete)?'全記事で反応なし':'除外候補';return {p,h,five,ten,total,status,observation};}
+export function isCandidate(x){
+ return !x.p.excluded&&!x.p.priority&&!x.p.notWriting&&(!!x.p.manualExclude||(!x.observation.protected&&['除外候補','全記事で反応なし'].includes(x.status)));
+}
+export function setNotWriting(p,on){
+ if(on){p.notWriting=true;p.manualExclude=false;}else delete p.notWriting;
+}
 export function parse(text){let t=text.trim();if(!t)throw Error('データがありません');try{let v=JSON.parse(t);return Array.isArray(v)?v:[v]}catch{return t.split(/\r?\n/).filter(x=>x.trim()).map(x=>JSON.parse(x))}}
 
 function verifiedFollowers(s){return s.followComplete?Object.values(s.followPages).flatMap(p=>p.ids):null}
