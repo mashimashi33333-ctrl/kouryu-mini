@@ -32,3 +32,13 @@ button.stat{text-align:left;font-weight:400;cursor:pointer;background:var(--pape
 .mark-new{background:#e7f2eb;color:#32664b;border:1px solid #a6cbb5}.person[data-status="新規・観察中"]{border-color:#a6cbb5}.person[data-mark="excluded"] .mark-new{border-color:#a6cbb5}:root[data-theme="dark"] .mark-new{background:#263e32;color:#b8e5c9;border-color:#537c64}:root[data-theme="dark"] .person[data-status="新規・観察中"]{border-color:#537c64}
 
 .mark-not-writing,.not-writing-action[aria-pressed="true"]{background:#e8eef6;color:#415e83;border:1px solid #afc3dc}.person[data-mark="not-writing"]{background:#f3f6fb;border-color:#afc3dc}.person[data-status="書いてない人"] .status{color:#415e83}.not-writing-action{color:#415e83;min-height:36px}:root[data-theme="dark"] .mark-not-writing,:root[data-theme="dark"] .not-writing-action[aria-pressed="true"]{background:#27384c;color:#bed4f1;border-color:#55718e}:root[data-theme="dark"] .person[data-mark="not-writing"]{background:#25303d;border-color:#55718e}:root[data-theme="dark"] .person[data-status="書いてない人"] .status,:root[data-theme="dark"] .not-writing-action{color:#bed4f1}
+
+/* Make actionable tiles visually distinct from read-only totals. */
+.stat-info{background:transparent;border-color:var(--line)}
+.stat-info strong{color:var(--muted)}
+button.stat.stat-action{position:relative;padding-right:30px;border-color:#c8afc6;background:#f9f1f7;box-shadow:0 1px 2px #5d415310}
+button.stat.stat-action>span:not(.stat-arrow){color:var(--purple)}
+button.stat .stat-arrow{position:absolute;right:10px;top:10px;font-size:23px;line-height:1;color:var(--purple);font-weight:600}
+button.stat.stat-action:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+:root[data-theme="dark"] button.stat.stat-action{background:#362b3b;border-color:#806884}
+:root[data-theme="dark"] .stat-info{background:transparent}
